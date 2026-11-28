@@ -72,18 +72,42 @@ pub fn routes(router: axum::Router<AppState>, state: AppState) -> axum::Router<A
     router
         .route("/v1/health", get(handlers::health))
         // ── Organisation ───────────────────────────────────────────────
-        .route("/v1/offices", get(handlers::list_offices).post(handlers::create_office))
-        .route("/v1/offices/{id}/deactivate", post(handlers::deactivate_office))
-        .route("/v1/tellers", get(handlers::list_tellers).post(handlers::create_teller))
+        .route(
+            "/v1/offices",
+            get(handlers::list_offices).post(handlers::create_office),
+        )
+        .route(
+            "/v1/offices/{id}/deactivate",
+            post(handlers::deactivate_office),
+        )
+        .route(
+            "/v1/tellers",
+            get(handlers::list_tellers).post(handlers::create_teller),
+        )
         // ── Cashier sessions ───────────────────────────────────────────
-        .route("/v1/cashiers/{teller_id}/open", post(handlers::open_session))
-        .route("/v1/cashiers/{session_id}/close", post(handlers::close_session))
-        .route("/v1/cashiers/{session_id}/shift-summary", get(handlers::shift_summary))
+        .route(
+            "/v1/cashiers/{teller_id}/open",
+            post(handlers::open_session),
+        )
+        .route(
+            "/v1/cashiers/{session_id}/close",
+            post(handlers::close_session),
+        )
+        .route(
+            "/v1/cashiers/{session_id}/shift-summary",
+            get(handlers::shift_summary),
+        )
         // ── Cash movements ─────────────────────────────────────────────
-        .route("/v1/cash-transactions", post(handlers::record_cash_movement))
+        .route(
+            "/v1/cash-transactions",
+            post(handlers::record_cash_movement),
+        )
         // ── Vault ──────────────────────────────────────────────────────
         .route("/v1/vault/transfers", post(handlers::create_vault_transfer))
-        .route("/v1/vault/transfers/{id}/receive", post(handlers::receive_vault_transfer))
+        .route(
+            "/v1/vault/transfers/{id}/receive",
+            post(handlers::receive_vault_transfer),
+        )
         // ── Admin UI (RFW) + policy admin (§3.6) ───────────────────────
         .route("/v1/admin/ui/{*page}", get(crate::admin_ui::get_admin_ui))
         .route("/v1/admin/overview", get(crate::admin_ui::admin_overview))

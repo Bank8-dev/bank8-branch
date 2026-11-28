@@ -467,13 +467,14 @@ pub async fn create_teller(
     let mut tx = state.pool.begin().await.map_err(crate::errors::err_db)?;
     set_tenant_context(&mut tx, a.env_id()).await;
 
-    let office: Option<Uuid> =
-        sqlx::query_scalar("SELECT id FROM offices WHERE id = $1 AND env_id = $2 AND active = true")
-            .bind(req.office_id)
-            .bind(a.env_id())
-            .fetch_optional(&mut *tx)
-            .await
-            .map_err(crate::errors::err_db)?;
+    let office: Option<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM offices WHERE id = $1 AND env_id = $2 AND active = true",
+    )
+    .bind(req.office_id)
+    .bind(a.env_id())
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(crate::errors::err_db)?;
     if office.is_none() {
         return Err((StatusCode::NOT_FOUND, "active office not found".into()));
     }
@@ -1053,12 +1054,7 @@ pub async fn record_cash_movement(
         .reference
         .clone()
         .unwrap_or_else(|| Uuid::new_v4().to_string());
-    let idem = format!(
-        "branch:{}:{}:{}",
-        req.session_id,
-        kind.as_str(),
-        reference
-    );
+    let idem = format!("branch:{}:{}:{}", req.session_id, kind.as_str(), reference);
     let posting_id = post_to_ledger(
         &state,
         &format!("branch-{}-{}", req.session_id, reference),
@@ -1103,9 +1099,7 @@ pub async fn record_cash_movement(
     tx.commit().await.map_err(crate::errors::err_db)?;
 
     let event = match kind {
-        MovementKind::CashDeposit | MovementKind::CashWithdrawal => {
-            "bank8:branch:cash:settled"
-        }
+        MovementKind::CashDeposit | MovementKind::CashWithdrawal => "bank8:branch:cash:settled",
         MovementKind::Allocation => "bank8:branch:cash:allocated",
         MovementKind::Settlement => "bank8:branch:cash:settled",
         MovementKind::VaultOut | MovementKind::VaultIn => "bank8:branch:vault:transferred",

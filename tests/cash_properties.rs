@@ -143,7 +143,13 @@ fn a_non_positive_amount_is_refused_for_every_kind() {
 #[test]
 fn a_zero_limit_means_unlimited() {
     assert!(
-        check_movement(MovementKind::CashWithdrawal, d("999999"), d("999999"), d("0")).is_ok(),
+        check_movement(
+            MovementKind::CashWithdrawal,
+            d("999999"),
+            d("999999"),
+            d("0")
+        )
+        .is_ok(),
         "a zero limit is the seeded 'no limit' default"
     );
 }
@@ -155,7 +161,13 @@ fn a_positive_limit_is_enforced_at_the_boundary() {
         "exactly at the limit is allowed"
     );
     assert!(
-        check_movement(MovementKind::CashWithdrawal, d("500.01"), d("1000"), d("500")).is_err(),
+        check_movement(
+            MovementKind::CashWithdrawal,
+            d("500.01"),
+            d("1000"),
+            d("500")
+        )
+        .is_err(),
         "one cent over the limit must be refused"
     );
 }
@@ -181,7 +193,10 @@ fn a_shift_close_always_produces_a_variance_including_zero() {
 
     let balanced = close_shift(&movements, d("500"));
     assert_eq!(balanced.variance, Decimal::ZERO);
-    assert!(balanced.is_balanced(), "a zero variance is an explicit assertion");
+    assert!(
+        balanced.is_balanced(),
+        "a zero variance is an explicit assertion"
+    );
 
     let surplus = close_shift(&movements, d("510"));
     assert_eq!(surplus.variance, d("10"), "a surplus is positive");
@@ -205,7 +220,10 @@ fn a_shift_close_reports_the_expected_and_counted_verbatim() {
 #[test]
 fn an_empty_shift_with_an_empty_count_balances() {
     let close = close_shift(&[], Decimal::ZERO);
-    assert!(close.is_balanced(), "nothing in, nothing counted, no variance");
+    assert!(
+        close.is_balanced(),
+        "nothing in, nothing counted, no variance"
+    );
 }
 
 // ── Denomination counts ───────────────────────────────────────────────────

@@ -89,9 +89,15 @@ impl std::fmt::Display for CashError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::ExceedsTxnLimit { amount, limit } => {
-                write!(f, "amount {amount} exceeds the per-transaction limit {limit}")
+                write!(
+                    f,
+                    "amount {amount} exceeds the per-transaction limit {limit}"
+                )
             }
-            Self::InsufficientDrawerCash { requested, available } => {
+            Self::InsufficientDrawerCash {
+                requested,
+                available,
+            } => {
                 write!(f, "drawer holds {available}, cannot move {requested}")
             }
             Self::NonPositiveAmount { amount } => {
@@ -180,9 +186,9 @@ pub struct CountLine {
 
 /// Total value of a physical count.
 pub fn count_total(lines: &[CountLine]) -> Decimal {
-    lines
-        .iter()
-        .fold(Decimal::ZERO, |acc, l| acc + l.unit_value * Decimal::from(l.quantity))
+    lines.iter().fold(Decimal::ZERO, |acc, l| {
+        acc + l.unit_value * Decimal::from(l.quantity)
+    })
 }
 
 /// A vault movement that lands only on receipt.
@@ -277,10 +283,22 @@ mod tests {
     #[test]
     fn expected_cash_sums_increases_and_subtracts_decreases() {
         let movements = vec![
-            RecordedMovement { kind: MovementKind::Allocation, amount: dec("500.00") },
-            RecordedMovement { kind: MovementKind::CashDeposit, amount: dec("200.00") },
-            RecordedMovement { kind: MovementKind::CashWithdrawal, amount: dec("150.00") },
-            RecordedMovement { kind: MovementKind::Settlement, amount: dec("100.00") },
+            RecordedMovement {
+                kind: MovementKind::Allocation,
+                amount: dec("500.00"),
+            },
+            RecordedMovement {
+                kind: MovementKind::CashDeposit,
+                amount: dec("200.00"),
+            },
+            RecordedMovement {
+                kind: MovementKind::CashWithdrawal,
+                amount: dec("150.00"),
+            },
+            RecordedMovement {
+                kind: MovementKind::Settlement,
+                amount: dec("100.00"),
+            },
         ];
         // 500 + 200 - 150 - 100 = 450
         assert_eq!(expected_cash(&movements), dec("450.00"));
@@ -294,7 +312,10 @@ mod tests {
         }];
         let close = close_shift(&movements, dec("1000.00"));
         assert_eq!(close.variance, Decimal::ZERO);
-        assert!(close.is_balanced(), "zero variance must be recorded, not implied");
+        assert!(
+            close.is_balanced(),
+            "zero variance must be recorded, not implied"
+        );
     }
 
     #[test]
@@ -316,8 +337,14 @@ mod tests {
         // The same movements must always produce the same expectation - this
         // is what makes a shift auditable after the fact.
         let movements = vec![
-            RecordedMovement { kind: MovementKind::CashDeposit, amount: dec("55.25") },
-            RecordedMovement { kind: MovementKind::VaultOut, amount: dec("5.25") },
+            RecordedMovement {
+                kind: MovementKind::CashDeposit,
+                amount: dec("55.25"),
+            },
+            RecordedMovement {
+                kind: MovementKind::VaultOut,
+                amount: dec("5.25"),
+            },
         ];
         assert_eq!(expected_cash(&movements), expected_cash(&movements.clone()));
         assert_eq!(expected_cash(&movements), dec("50.00"));
@@ -328,8 +355,13 @@ mod tests {
     #[test]
     fn rejects_non_positive_amounts() {
         for amount in [Decimal::ZERO, dec("-1.00")] {
-            let err = check_movement(MovementKind::CashDeposit, amount, dec("100.00"), Decimal::ZERO)
-                .expect_err("must refuse");
+            let err = check_movement(
+                MovementKind::CashDeposit,
+                amount,
+                dec("100.00"),
+                Decimal::ZERO,
+            )
+            .expect_err("must refuse");
             assert!(matches!(err, CashError::NonPositiveAmount { .. }));
         }
     }
@@ -386,9 +418,18 @@ mod tests {
     #[test]
     fn count_totals_by_unit_value() {
         let lines = vec![
-            CountLine { unit_value: dec("100.00"), quantity: 3 },
-            CountLine { unit_value: dec("20.00"), quantity: 5 },
-            CountLine { unit_value: dec("0.25"), quantity: 8 },
+            CountLine {
+                unit_value: dec("100.00"),
+                quantity: 3,
+            },
+            CountLine {
+                unit_value: dec("20.00"),
+                quantity: 5,
+            },
+            CountLine {
+                unit_value: dec("0.25"),
+                quantity: 8,
+            },
         ];
         // 300 + 100 + 2 = 402
         assert_eq!(count_total(&lines), dec("402.00"));
@@ -403,16 +444,31 @@ mod tests {
 
     #[test]
     fn in_transit_can_be_received_or_cancelled() {
-        assert!(can_transition(TransferStatus::InTransit, TransferStatus::Received));
-        assert!(can_transition(TransferStatus::InTransit, TransferStatus::Cancelled));
+        assert!(can_transition(
+            TransferStatus::InTransit,
+            TransferStatus::Received
+        ));
+        assert!(can_transition(
+            TransferStatus::InTransit,
+            TransferStatus::Cancelled
+        ));
     }
 
     #[test]
     fn terminal_states_never_transition() {
         // Receiving twice would double-credit the destination.
-        assert!(!can_transition(TransferStatus::Received, TransferStatus::Received));
-        assert!(!can_transition(TransferStatus::Received, TransferStatus::Cancelled));
-        assert!(!can_transition(TransferStatus::Cancelled, TransferStatus::Received));
+        assert!(!can_transition(
+            TransferStatus::Received,
+            TransferStatus::Received
+        ));
+        assert!(!can_transition(
+            TransferStatus::Received,
+            TransferStatus::Cancelled
+        ));
+        assert!(!can_transition(
+            TransferStatus::Cancelled,
+            TransferStatus::Received
+        ));
     }
 
     // ── Hierarchy ──────────────────────────────────────────────────────
@@ -438,9 +494,15 @@ mod tests {
     #[test]
     fn descendant_detection_requires_a_strict_prefix() {
         assert!(is_descendant(".0001.", ".0001.0007."));
-        assert!(!is_descendant(".0001.", ".0001."), "an office is not its own descendant");
+        assert!(
+            !is_descendant(".0001.", ".0001."),
+            "an office is not its own descendant"
+        );
         assert!(!is_descendant(".0001.", ".0002."));
-        assert!(!is_descendant(".0001.", ".00011."), "prefix must not cross office codes");
+        assert!(
+            !is_descendant(".0001.", ".00011."),
+            "prefix must not cross office codes"
+        );
     }
 
     #[test]

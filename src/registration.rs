@@ -59,20 +59,62 @@ const M2M_GRANTS: &[M2mGrant] = &[
 ];
 
 const ADMIN_SCOPES: &[AdminScope] = &[
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:offices:read" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:offices:write" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:staff:read" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:staff:write" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:tellers:read" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:tellers:write" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:cashiers:read" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:cashiers:write" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:cash:read" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:cash:write" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:vault:read" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:vault:write" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:policy:read" },
-    AdminScope::Typed { role: "bank8:branch:admin", scope: "bank8:branch:policy:write" },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:offices:read",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:offices:write",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:staff:read",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:staff:write",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:tellers:read",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:tellers:write",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:cashiers:read",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:cashiers:write",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:cash:read",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:cash:write",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:vault:read",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:vault:write",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:policy:read",
+    },
+    AdminScope::Typed {
+        role: "bank8:branch:admin",
+        scope: "bank8:branch:policy:write",
+    },
 ];
 
 const ERROR_CODES: &[ErrorCode] = &[

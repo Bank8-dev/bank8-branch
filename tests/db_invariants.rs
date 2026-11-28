@@ -296,7 +296,10 @@ async fn cash_cannot_move_without_a_ledger_posting() {
     })
     .await;
 
-    assert!(rejected, "a cash movement without a posting must be refused");
+    assert!(
+        rejected,
+        "a cash movement without a posting must be refused"
+    );
 }
 
 /// A cash movement is at-most-once per idempotency key, so a retried deposit
@@ -395,14 +398,13 @@ async fn a_terminal_transfer_never_transitions_again() {
             .await
             .expect("transfer");
 
-            let received = sqlx::query(
-                "UPDATE vault_transfers SET status = 'received' WHERE id = $1",
-            )
-            .bind(transfer)
-            .execute(&mut *conn)
-            .await
-            .expect("receive")
-            .rows_affected();
+            let received =
+                sqlx::query("UPDATE vault_transfers SET status = 'received' WHERE id = $1")
+                    .bind(transfer)
+                    .execute(&mut *conn)
+                    .await
+                    .expect("receive")
+                    .rows_affected();
 
             // A terminal transfer must not accept a second transition.
             let regressed = sqlx::query(

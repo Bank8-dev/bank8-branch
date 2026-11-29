@@ -46,7 +46,6 @@ use crate::handlers;
         handlers::receive_vault_transfer,
     ),
     components(schemas(
-        handlers::HealthResponse,
         handlers::OfficeResponse,
         handlers::CreateOfficeRequest,
         handlers::ListOfficesQuery,

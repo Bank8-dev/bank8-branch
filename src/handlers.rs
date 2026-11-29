@@ -593,11 +593,47 @@ pub async fn open_session(
     .fetch_optional(&mut *tx)
     .await
     .map_err(crate::errors::err_db)?;
-    let Some(row) = row else {
-        return Err((
-            StatusCode::CONFLICT,
-            "this teller already has an open cashier session".into(),
-        ));
+    // Idempotent open: a teller may hold at most one open session, so a repeat
+    // open returns the session that IS open rather than a bare 409. The 409
+    // gave the caller no way to learn the session id - the drawer they must
+    // count - which made "open" unusable after any interrupted shift and left
+    // a crashed run poisoning every later one for that teller.
+    let row = match row {
+        Some(row) => row,
+        None => {
+            let existing = sqlx::query(
+                r#"SELECT id, teller_id, status, opened_at, closed_at,
+                          expected_cash, counted_cash, variance
+                     FROM cashier_sessions
+                    WHERE teller_id = $1 AND status = 'open'
+                    ORDER BY opened_at DESC LIMIT 1"#,
+            )
+            .bind(teller_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(crate::errors::err_db)?;
+            match existing {
+                Some(row) => {
+                    tx.commit().await.map_err(crate::errors::err_db)?;
+                    return Ok(Json(SessionResponse {
+                        id: row.get("id"),
+                        teller_id: row.get("teller_id"),
+                        status: row.get("status"),
+                        opened_at: row.get("opened_at"),
+                        closed_at: row.get("closed_at"),
+                        expected_cash: row.get("expected_cash"),
+                        counted_cash: row.get("counted_cash"),
+                        variance: row.get("variance"),
+                    }));
+                }
+                None => {
+                    return Err((
+                        StatusCode::CONFLICT,
+                        "this teller already has an open cashier session".into(),
+                    ))
+                }
+            }
+        }
     };
     tx.commit().await.map_err(crate::errors::err_db)?;
     emit_event(

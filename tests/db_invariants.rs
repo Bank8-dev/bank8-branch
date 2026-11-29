@@ -20,7 +20,6 @@
 //! `scripts/test-db.sh` (and `make test-db`) always supplies one, so CI never
 //! gets a silent pass.
 
-use sqlx::postgres::PgPoolOptions;
 use sqlx::Row;
 use uuid::Uuid;
 

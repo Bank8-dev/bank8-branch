@@ -702,6 +702,39 @@
         ]
       }
     },
+    "/v1/cashiers": {
+      "get": {
+        "tags": [
+          "branch"
+        ],
+        "summary": "`GET /v1/cashiers` - list cashier sessions, newest first.",
+        "description": "The route was previously write-only (`POST /v1/cashiers/{teller}/open`),\nso the Sessions page had nothing to read and an operator could not see a\nshift that was left open.",
+        "operationId": "list_cashier_sessions",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CashierSessionResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing bank8:branch:cashiers:read scope"
+          }
+        },
+        "security": [
+          {
+            "bank8:branch:cashiers:read": []
+          }
+        ]
+      }
+    },
     "/v1/cashiers/{session_id}/close": {
       "post": {
         "tags": [
@@ -842,11 +875,45 @@
         ]
       }
     },
+    "/v1/denominations": {
+      "get": {
+        "tags": [
+          "branch"
+        ],
+        "summary": "`GET /v1/denominations` - list the note and coin catalogue.",
+        "operationId": "list_denominations",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DenominationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing bank8:branch:cash:read scope"
+          }
+        },
+        "security": [
+          {
+            "bank8:branch:cash:read": []
+          }
+        ]
+      }
+    },
     "/v1/health": {
       "get": {
         "tags": [
           "handlers"
         ],
+        "summary": "`GET /v1/health` - service health payload.",
+        "description": "Carries the binary's build identity (`version`/`build`) so Sentin8:Captain's\nmonitor can populate the VERSION column for this instance. It reports the\nconsuming BINARY's identity, never a shared crate's: captain reads these two\ntop-level keys off this exact response, and a service that omits them shows\nblank in `make status` even while it is healthy and serving traffic.",
         "operationId": "health",
         "responses": {
           "200": {
@@ -854,7 +921,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
+                  "$ref": "#/components/schemas/LiveHealth"
                 }
               }
             }
@@ -990,6 +1057,38 @@
         ]
       }
     },
+    "/v1/staff": {
+      "get": {
+        "tags": [
+          "branch"
+        ],
+        "summary": "`GET /v1/staff` - list staff records.",
+        "operationId": "list_staff",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing bank8:branch:staff:read scope"
+          }
+        },
+        "security": [
+          {
+            "bank8:branch:staff:read": []
+          }
+        ]
+      }
+    },
     "/v1/tellers": {
       "get": {
         "tags": [
@@ -1066,6 +1165,37 @@
       }
     },
     "/v1/vault/transfers": {
+      "get": {
+        "tags": [
+          "branch"
+        ],
+        "summary": "`GET /v1/vault/transfers` - list vault transfers, newest first.",
+        "description": "The route was write-only (`POST /v1/vault/transfers`), so the Vault page\nhad nothing to read. Cash in transit is exactly the row an operator must\nchase, and without a read it stayed invisible until it aged into a\nreconciliation break.",
+        "operationId": "list_vault_transfers",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VaultTransferResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing bank8:branch:vault:read scope"
+          }
+        },
+        "security": [
+          {
+            "bank8:branch:vault:read": []
+          }
+        ]
+      },
       "post": {
         "tags": [
           "branch"
@@ -1151,6 +1281,38 @@
         "security": [
           {
             "bank8:branch:vault:write": []
+          }
+        ]
+      }
+    },
+    "/v1/vaults": {
+      "get": {
+        "tags": [
+          "branch"
+        ],
+        "summary": "`GET /v1/vaults` - list vaults.",
+        "operationId": "list_vaults",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VaultResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing bank8:branch:vault:read scope"
+          }
+        },
+        "security": [
+          {
+            "bank8:branch:vault:read": []
           }
         ]
       }
@@ -1448,6 +1610,60 @@
           }
         }
       },
+      "CashierSessionResponse": {
+        "type": "object",
+        "description": "A cashier session (one open shift per teller).",
+        "required": [
+          "id",
+          "teller_id",
+          "status",
+          "opened_at",
+          "expected_cash",
+          "variance_explained"
+        ],
+        "properties": {
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "counted_cash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_cash": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "teller_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "variance": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variance_explained": {
+            "type": "boolean"
+          }
+        }
+      },
       "ChartType": {
         "type": "string",
         "description": "Chart kind.",
@@ -1645,6 +1861,31 @@
           }
         ]
       },
+      "DenominationResponse": {
+        "type": "object",
+        "description": "A note or coin the drawer can hold.",
+        "required": [
+          "id",
+          "denomination",
+          "unit_value",
+          "unit_kind"
+        ],
+        "properties": {
+          "denomination": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unit_kind": {
+            "type": "string"
+          },
+          "unit_value": {
+            "type": "string"
+          }
+        }
+      },
       "FieldCondition": {
         "type": "object",
         "description": "A visibility condition for a form field.",
@@ -1782,21 +2023,6 @@
           "put"
         ]
       },
-      "HealthResponse": {
-        "type": "object",
-        "required": [
-          "status",
-          "service"
-        ],
-        "properties": {
-          "service": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          }
-        }
-      },
       "ListOfficesQuery": {
         "type": "object",
         "properties": {
@@ -1806,6 +2032,48 @@
               "null"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "LiveHealth": {
+        "type": "object",
+        "description": "The `GET /v1/health` liveness payload every service returns: the\nstatus string, the serving service's short name, build identity, and\n(when the process tracks them) the count of live connections.\n`service` and `active_connections` stay absent when a service does\nnot set them (e.g. the bus mounts the generic handler).",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "active_connections": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Live socket count when the traffic counter is mounted."
+          },
+          "build": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Build hash (`sentin8::build_info::build_hash()`)."
+          },
+          "service": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The serving service's short name (absent when the generic handler\ndoes not carry one)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `ok` on a live instance."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Build identity id (`sentin8::build_info::id()`)."
           }
         }
       },
@@ -2784,6 +3052,36 @@
           }
         }
       },
+      "StaffResponse": {
+        "type": "object",
+        "description": "A staff record (identity lives in Sentin8:Auth; this is the branch view).",
+        "required": [
+          "id",
+          "office_id",
+          "display_name",
+          "is_loan_officer",
+          "status"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_loan_officer": {
+            "type": "boolean"
+          },
+          "office_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
       "TellerResponse": {
         "type": "object",
         "description": "A teller.",
@@ -2877,6 +3175,33 @@
           "center",
           "right"
         ]
+      },
+      "VaultResponse": {
+        "type": "object",
+        "description": "A vault, and the ledger account that holds its cash.",
+        "required": [
+          "id",
+          "office_id",
+          "name",
+          "ledger_account_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ledger_account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "office_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "VaultTransferResponse": {
         "type": "object",

@@ -51,6 +51,28 @@ pub async fn build_state(core: sentin8::shell::ServiceCore) -> anyhow::Result<Ap
     let membus =
         sentin8::membus::ServiceBus::connect("bank8:branch", &core.config.valkey_url).await;
 
+    // ── Bus client (env-init).
+    //
+    // `service-registration.json` declares `seed_offices_and_denominations` on
+    // `sentin8:sys:service:updated`, so the consumer needs a certificate-
+    // presenting Bus client. Retries while the fleet boots, the same way the
+    // ledger does - a missing client would silently disable env-init again.
+    let bus_client = loop {
+        match sentin8::bus::client::BusClient::for_workload(
+            &config.sentin8_bus_url,
+            &config.sentin8_auth_issuer,
+            "bank8:branch",
+        )
+        .await
+        {
+            Ok(c) => break c,
+            Err(e) => {
+                tracing::debug!(error = %e, "branch bus client: certificate not ready yet");
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            }
+        }
+    };
+
     let state = AppState {
         config,
         pool: core.pool.clone(),
@@ -62,7 +84,12 @@ pub async fn build_state(core: sentin8::shell::ServiceCore) -> anyhow::Result<Ap
             auth_client: Arc::new(core.config.sentin8_auth_client.clone()),
         },
         membus,
+        bus_client,
     };
+
+    // Env-init consumer. Spawned AFTER the state is built so a Bus outage can
+    // never keep the router from binding.
+    crate::event_consumer::spawn(state.pool.clone(), state.bus_client.clone());
 
     Ok(state)
 }
@@ -89,6 +116,10 @@ pub fn routes(router: axum::Router<AppState>, state: AppState) -> axum::Router<A
             "/v1/cashiers/{teller_id}/open",
             post(handlers::open_session),
         )
+        .route("/v1/cashiers", get(handlers::list_cashier_sessions))
+        .route("/v1/staff", get(handlers::list_staff))
+        .route("/v1/vaults", get(handlers::list_vaults))
+        .route("/v1/denominations", get(handlers::list_denominations))
         .route(
             "/v1/cashiers/{session_id}/close",
             post(handlers::close_session),
@@ -103,7 +134,10 @@ pub fn routes(router: axum::Router<AppState>, state: AppState) -> axum::Router<A
             post(handlers::record_cash_movement),
         )
         // ── Vault ──────────────────────────────────────────────────────
-        .route("/v1/vault/transfers", post(handlers::create_vault_transfer))
+        .route(
+            "/v1/vault/transfers",
+            get(handlers::list_vault_transfers).post(handlers::create_vault_transfer),
+        )
         .route(
             "/v1/vault/transfers/{id}/receive",
             post(handlers::receive_vault_transfer),
@@ -118,6 +152,11 @@ pub fn routes(router: axum::Router<AppState>, state: AppState) -> axum::Router<A
         // the API cannot disagree about the shape of an office or a teller.
         .route("/v1/admin/offices", get(handlers::list_offices))
         .route("/v1/admin/tellers", get(handlers::list_tellers))
+        .route("/v1/admin/staff", get(handlers::list_staff))
+        .route("/v1/admin/cashiers", get(handlers::list_cashier_sessions))
+        .route("/v1/admin/vaults", get(handlers::list_vaults))
+        .route("/v1/admin/vault-transfers", get(handlers::list_vault_transfers))
+        .route("/v1/admin/denominations", get(handlers::list_denominations))
         .route(
             "/v1/admin/policy-sets",
             get(sentin8::shield::admin::list_policy_sets::<AppState>),

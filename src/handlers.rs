@@ -40,6 +40,8 @@ pub struct AppState {
     pub admin: sentin8::shield::admin::SharedAdminState,
     /// MemBus handle (principles §4.7 - membus → bus → API).
     pub membus: sentin8::membus::ServiceBus,
+    /// Certificate-presenting Bus client - the env-init consumer's transport.
+    pub bus_client: sentin8::bus::client::BusClient,
 }
 
 /// Set the transaction-local RLS tenant context on a connection
@@ -1554,4 +1556,301 @@ pub struct ReceiveTransferRequest {
     pub suspense_account_id: Uuid,
     /// Ledger account the funds land in.
     pub destination_account_id: Uuid,
+}
+
+// ── Read-only lists for the operator pages (SDUI tables) ──────────────────
+//
+// The Staff, Sessions, Vault and Denominations pages are read surfaces with
+// no list endpoint behind them, so they rendered prose and no data. These are
+// plain tenant-scoped reads through the SAME scopes the write paths already
+// use - no new privilege, just the ability to see what is there.
+
+/// A staff record (identity lives in Sentin8:Auth; this is the branch view).
+#[derive(Debug, Serialize, ToSchema)]
+pub struct StaffResponse {
+    pub id: Uuid,
+    pub office_id: Uuid,
+    pub display_name: String,
+    pub is_loan_officer: bool,
+    pub status: String,
+}
+
+/// `GET /v1/staff` - list staff records.
+#[utoipa::path(
+    get,
+    path = "/v1/staff",
+    responses(
+        (status = 200, body = [StaffResponse]),
+        (status = 403, description = "Missing bank8:branch:staff:read scope"),
+    ),
+    security(("bank8:branch:staff:read" = [])),
+    tag = "branch",
+)]
+pub async fn list_staff(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<StaffResponse>>, (StatusCode, String)> {
+    let a = auth::verify_token(&state.config, &headers).await?;
+    crate::policy::require(
+        &state.policy,
+        &a,
+        &headers,
+        sentin8::shield::EvalTarget::new("bank8:branch:staff:read"),
+    )
+    .await?;
+    let mut conn = state.pool.begin().await.map_err(crate::errors::err_db)?;
+    set_tenant_context(&mut conn, a.env_id()).await;
+    let rows = sqlx::query(
+        "SELECT id, office_id, display_name, is_loan_officer, status
+           FROM staff WHERE env_id = $1 ORDER BY display_name LIMIT 500",
+    )
+    .bind(a.env_id())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(crate::errors::err_db)?;
+    Ok(Json(
+        rows.iter()
+            .map(|r| StaffResponse {
+                id: r.get("id"),
+                office_id: r.get("office_id"),
+                display_name: r.get("display_name"),
+                is_loan_officer: r.get("is_loan_officer"),
+                status: r.get("status"),
+            })
+            .collect(),
+    ))
+}
+
+/// A cashier session (one open shift per teller).
+#[derive(Debug, Serialize, ToSchema)]
+pub struct CashierSessionResponse {
+    pub id: Uuid,
+    pub teller_id: Uuid,
+    pub status: String,
+    pub opened_at: chrono::DateTime<chrono::Utc>,
+    pub closed_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub expected_cash: Decimal,
+    pub counted_cash: Option<Decimal>,
+    pub variance: Option<Decimal>,
+    pub variance_explained: bool,
+}
+
+/// `GET /v1/cashiers` - list cashier sessions, newest first.
+///
+/// The route was previously write-only (`POST /v1/cashiers/{teller}/open`),
+/// so the Sessions page had nothing to read and an operator could not see a
+/// shift that was left open.
+#[utoipa::path(
+    get,
+    path = "/v1/cashiers",
+    responses(
+        (status = 200, body = [CashierSessionResponse]),
+        (status = 403, description = "Missing bank8:branch:cashiers:read scope"),
+    ),
+    security(("bank8:branch:cashiers:read" = [])),
+    tag = "branch",
+)]
+pub async fn list_cashier_sessions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<CashierSessionResponse>>, (StatusCode, String)> {
+    let a = auth::verify_token(&state.config, &headers).await?;
+    crate::policy::require(
+        &state.policy,
+        &a,
+        &headers,
+        sentin8::shield::EvalTarget::new("bank8:branch:cashiers:read"),
+    )
+    .await?;
+    let mut conn = state.pool.begin().await.map_err(crate::errors::err_db)?;
+    set_tenant_context(&mut conn, a.env_id()).await;
+    let rows = sqlx::query(
+        "SELECT id, teller_id, status, opened_at, closed_at,
+                expected_cash, counted_cash, variance, variance_explained
+           FROM cashier_sessions WHERE env_id = $1
+          ORDER BY opened_at DESC LIMIT 500",
+    )
+    .bind(a.env_id())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(crate::errors::err_db)?;
+    Ok(Json(
+        rows.iter()
+            .map(|r| CashierSessionResponse {
+                id: r.get("id"),
+                teller_id: r.get("teller_id"),
+                status: r.get("status"),
+                opened_at: r.get("opened_at"),
+                closed_at: r.get("closed_at"),
+                expected_cash: r.get("expected_cash"),
+                counted_cash: r.get("counted_cash"),
+                variance: r.get("variance"),
+                variance_explained: r.get("variance_explained"),
+            })
+            .collect(),
+    ))
+}
+
+/// A vault, and the ledger account that holds its cash.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct VaultResponse {
+    pub id: Uuid,
+    pub office_id: Uuid,
+    pub name: String,
+    pub ledger_account_id: Uuid,
+}
+
+/// `GET /v1/vaults` - list vaults.
+#[utoipa::path(
+    get,
+    path = "/v1/vaults",
+    responses(
+        (status = 200, body = [VaultResponse]),
+        (status = 403, description = "Missing bank8:branch:vault:read scope"),
+    ),
+    security(("bank8:branch:vault:read" = [])),
+    tag = "branch",
+)]
+pub async fn list_vaults(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<VaultResponse>>, (StatusCode, String)> {
+    let a = auth::verify_token(&state.config, &headers).await?;
+    crate::policy::require(
+        &state.policy,
+        &a,
+        &headers,
+        sentin8::shield::EvalTarget::new("bank8:branch:vault:read"),
+    )
+    .await?;
+    let mut conn = state.pool.begin().await.map_err(crate::errors::err_db)?;
+    set_tenant_context(&mut conn, a.env_id()).await;
+    let rows = sqlx::query(
+        "SELECT id, office_id, name, ledger_account_id
+           FROM vaults WHERE env_id = $1 ORDER BY name LIMIT 500",
+    )
+    .bind(a.env_id())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(crate::errors::err_db)?;
+    Ok(Json(
+        rows.iter()
+            .map(|r| VaultResponse {
+                id: r.get("id"),
+                office_id: r.get("office_id"),
+                name: r.get("name"),
+                ledger_account_id: r.get("ledger_account_id"),
+            })
+            .collect(),
+    ))
+}
+
+/// A note or coin the drawer can hold.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DenominationResponse {
+    pub id: Uuid,
+    pub denomination: String,
+    pub unit_value: Decimal,
+    pub unit_kind: String,
+}
+
+/// `GET /v1/denominations` - list the note and coin catalogue.
+#[utoipa::path(
+    get,
+    path = "/v1/denominations",
+    responses(
+        (status = 200, body = [DenominationResponse]),
+        (status = 403, description = "Missing bank8:branch:cash:read scope"),
+    ),
+    security(("bank8:branch:cash:read" = [])),
+    tag = "branch",
+)]
+pub async fn list_denominations(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<DenominationResponse>>, (StatusCode, String)> {
+    let a = auth::verify_token(&state.config, &headers).await?;
+    crate::policy::require(
+        &state.policy,
+        &a,
+        &headers,
+        sentin8::shield::EvalTarget::new("bank8:branch:cash:read"),
+    )
+    .await?;
+    let mut conn = state.pool.begin().await.map_err(crate::errors::err_db)?;
+    set_tenant_context(&mut conn, a.env_id()).await;
+    let rows = sqlx::query(
+        "SELECT id, denomination, unit_value, unit_kind
+           FROM denominations WHERE env_id = $1
+          ORDER BY unit_kind, unit_value DESC LIMIT 500",
+    )
+    .bind(a.env_id())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(crate::errors::err_db)?;
+    Ok(Json(
+        rows.iter()
+            .map(|r| DenominationResponse {
+                id: r.get("id"),
+                denomination: r.get("denomination"),
+                unit_value: r.get("unit_value"),
+                unit_kind: r.get("unit_kind"),
+            })
+            .collect(),
+    ))
+}
+
+/// `GET /v1/vault/transfers` - list vault transfers, newest first.
+///
+/// The route was write-only (`POST /v1/vault/transfers`), so the Vault page
+/// had nothing to read. Cash in transit is exactly the row an operator must
+/// chase, and without a read it stayed invisible until it aged into a
+/// reconciliation break.
+#[utoipa::path(
+    get,
+    path = "/v1/vault/transfers",
+    responses(
+        (status = 200, body = [VaultTransferResponse]),
+        (status = 403, description = "Missing bank8:branch:vault:read scope"),
+    ),
+    security(("bank8:branch:vault:read" = [])),
+    tag = "branch",
+)]
+pub async fn list_vault_transfers(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<VaultTransferResponse>>, (StatusCode, String)> {
+    let a = auth::verify_token(&state.config, &headers).await?;
+    crate::policy::require(
+        &state.policy,
+        &a,
+        &headers,
+        sentin8::shield::EvalTarget::new("bank8:branch:vault:read"),
+    )
+    .await?;
+    let mut conn = state.pool.begin().await.map_err(crate::errors::err_db)?;
+    set_tenant_context(&mut conn, a.env_id()).await;
+    let rows = sqlx::query(
+        "SELECT id, kind, amount, denomination, status,
+                out_posting_id, in_posting_id
+           FROM vault_transfers WHERE env_id = $1
+          ORDER BY created_at DESC LIMIT 500",
+    )
+    .bind(a.env_id())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(crate::errors::err_db)?;
+    Ok(Json(
+        rows.iter()
+            .map(|r| VaultTransferResponse {
+                id: r.get("id"),
+                kind: r.get("kind"),
+                amount: r.get("amount"),
+                denomination: r.get("denomination"),
+                status: r.get("status"),
+                out_posting_id: r.get("out_posting_id"),
+                in_posting_id: r.get("in_posting_id"),
+            })
+            .collect(),
+    ))
 }

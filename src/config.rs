@@ -25,6 +25,10 @@ pub struct BranchConfig {
     pub sentin8_auth_jwks_url: String,
     /// Ledger service base URL - the only place cash positions move.
     pub sentin8_ledger_url: String,
+    /// Sentin8:Bus base URL - used by the env-init consumer that seeds the
+    /// office tree and the note/coin catalogue when the service is enabled
+    /// for a new environment.
+    pub sentin8_bus_url: String,
     /// Default denomination when a request omits one.
     pub default_denomination: String,
     /// Certificate-presenting transport to the ledger's posting API.
@@ -61,6 +65,8 @@ impl BranchConfig {
             sentin8_ledger_url: env::var("SENTIN8_LEDGER_URL").unwrap_or_else(
                 |_| format!("https://{}", cfg.platform_domain("bank8:ledger")),
             ),
+            sentin8_bus_url: env::var("SENTIN8_BUS_URL")
+                .unwrap_or_else(|_| cfg.sentin8_bus_url()),
             default_denomination: env::var("BANK8_BRANCH_DEFAULT_DENOMINATION")
                 .unwrap_or_else(|_| "CAD".into()),
             // Populated by server::build_state once the workload certificate

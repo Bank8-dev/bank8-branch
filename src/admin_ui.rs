@@ -138,6 +138,21 @@ fn staff_page() -> AdminUiPage {
             "Staff records",
             "A staff record belongs to one office and carries no credentials: identity and sign-in stay with Sentin8:Auth. A transfer between offices is an audited change.",
         ))
+        .widget(SduiWidget::DataTable(WidgetDataTable {
+            columns: vec![
+                column("display_name", "Name", true),
+                column("office_id", "Office", false),
+                column("is_loan_officer", "Loan officer", true),
+                column("status", "Status", true),
+            ],
+            data_endpoint: "/staff".into(),
+            sortable: true,
+            filterable: true,
+            page_size: 50,
+            empty_message: Some("No staff records yet.".into()),
+            row_link: None,
+            row_actions: vec![],
+        }))
         .build()
 }
 
@@ -172,6 +187,24 @@ fn sessions_page() -> AdminUiPage {
             "Shifts",
             "One open session per teller. A close records a physical count by denomination; the variance against expected cash is stored and never adjusted away.",
         ))
+        .widget(SduiWidget::DataTable(WidgetDataTable {
+            columns: vec![
+                column("teller_id", "Teller", false),
+                column("status", "Status", true),
+                column("opened_at", "Opened", true),
+                column("closed_at", "Closed", true),
+                column("expected_cash", "Expected", true),
+                column("counted_cash", "Counted", true),
+                column("variance", "Variance", true),
+            ],
+            data_endpoint: "/cashiers".into(),
+            sortable: true,
+            filterable: true,
+            page_size: 50,
+            empty_message: Some("No cashier sessions yet.".into()),
+            row_link: None,
+            row_actions: vec![],
+        }))
         .build()
 }
 
@@ -181,6 +214,37 @@ fn vault_page() -> AdminUiPage {
             "Vault and cash in transit",
             "Vault position is derived from allocation and settlement movements, never typed in. Funds in transit park in a suspense account and land only on receipt, so an unreceived transfer is visible and aged.",
         ))
+        .widget(SduiWidget::DataTable(WidgetDataTable {
+            columns: vec![
+                column("name", "Vault", true),
+                column("office_id", "Office", false),
+                column("ledger_account_id", "Ledger account", false),
+            ],
+            data_endpoint: "/vaults".into(),
+            sortable: true,
+            filterable: true,
+            page_size: 50,
+            empty_message: Some("No vaults yet.".into()),
+            row_link: None,
+            row_actions: vec![],
+        }))
+        .widget(SduiWidget::DataTable(WidgetDataTable {
+            columns: vec![
+                column("kind", "Kind", true),
+                column("amount", "Amount", true),
+                column("denomination", "Currency", true),
+                column("status", "Status", true),
+                column("created_at", "Created", true),
+                column("received_at", "Received", true),
+            ],
+            data_endpoint: "/vault-transfers".into(),
+            sortable: true,
+            filterable: true,
+            page_size: 50,
+            empty_message: Some("No vault transfers yet.".into()),
+            row_link: None,
+            row_actions: vec![],
+        }))
         .build()
 }
 
@@ -190,6 +254,20 @@ fn denominations_page() -> AdminUiPage {
             "Note and coin catalogue",
             "The physical units a drawer can hold, with their values. A count multiplies units by quantity, so a close totals to a real counted figure rather than an estimate.",
         ))
+        .widget(SduiWidget::DataTable(WidgetDataTable {
+            columns: vec![
+                column("denomination", "Denomination", true),
+                column("unit_value", "Value", true),
+                column("unit_kind", "Kind", true),
+            ],
+            data_endpoint: "/denominations".into(),
+            sortable: true,
+            filterable: true,
+            page_size: 100,
+            empty_message: Some("No denominations configured yet.".into()),
+            row_link: None,
+            row_actions: vec![],
+        }))
         .build()
 }
 

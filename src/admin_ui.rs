@@ -234,8 +234,13 @@ fn vault_page() -> AdminUiPage {
                 column("amount", "Amount", true),
                 column("denomination", "Currency", true),
                 column("status", "Status", true),
-                column("created_at", "Created", true),
-                column("received_at", "Received", true),
+                // These two are the transfer's LEDGER POSTINGS, which is what
+                // actually distinguishes in-transit from settled: an out
+                // posting with no in posting is cash on the road. The table
+                // previously asked for `created_at`/`received_at`, columns the
+                // response does not carry, so both rendered blank.
+                column("out_posting_id", "Out posting", false),
+                column("in_posting_id", "In posting", false),
             ],
             data_endpoint: "/vault-transfers".into(),
             sortable: true,

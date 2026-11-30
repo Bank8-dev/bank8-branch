@@ -118,7 +118,19 @@ pub async fn seed_for_service_event(
     // before writing to a tenant env (defence in depth - the Bus produce-side
     // gate is the structural control).
     if let Err(reason) = sentin8::bus::client::BusClient::require_publisher(msg) {
-        tracing::warn!(reason = %reason, "branch env-init: untrusted publisher - skipping seed");
+        // A message minted BEFORE the publisher stamp was introduced can
+        // never pass this check, and the consumer replays the whole stream on
+        // every reconnect - so a per-message warning would emit the same line
+        // forever and bury the real signal. Warn ONCE per process, then stay
+        // quiet: the skip itself is still enforced for every message.
+        static WARNED: std::sync::Once = std::sync::Once::new();
+        WARNED.call_once(|| {
+            tracing::warn!(
+                reason = %reason,
+                "branch env-init: skipping messages that predate the publisher \
+                 stamp (expected on a replayed stream; logged once)"
+            );
+        });
         return;
     }
     if let Err(e) = seed_env(pool, parsed.env_id).await {

@@ -111,6 +111,13 @@ pub fn routes(router: axum::Router<AppState>, state: AppState) -> axum::Router<A
         // ── Admin UI (SDUI) + policy admin (§3.6) ───────────────────────
         .route("/v1/admin/ui/{*page}", get(crate::admin_ui::get_admin_ui))
         .route("/v1/admin/overview", get(crate::admin_ui::admin_overview))
+        // Admin DATA endpoints the SDUI DataTable widgets fetch (the renderer
+        // calls `/v1/admin{data_endpoint}`). Without these the operator pages
+        // had nothing to render, so a headed admin run showed prose and no
+        // branch at all. They alias the public list handlers, so the UI and
+        // the API cannot disagree about the shape of an office or a teller.
+        .route("/v1/admin/offices", get(handlers::list_offices))
+        .route("/v1/admin/tellers", get(handlers::list_tellers))
         .route(
             "/v1/admin/policy-sets",
             get(sentin8::shield::admin::list_policy_sets::<AppState>),

@@ -88,6 +88,16 @@ fn text_card(title: &str, body: &str) -> SduiWidget {
     })
 }
 
+fn column(key: &str, label: &str, sortable: bool) -> WidgetDataTableColumn {
+    WidgetDataTableColumn {
+        key: key.into(),
+        label: label.into(),
+        sortable,
+        width: None,
+        format: None,
+    }
+}
+
 fn overview_page() -> AdminUiPage {
     AdminPage::new("Branch Overview")
         .widget(text_card(
@@ -103,6 +113,22 @@ fn offices_page() -> AdminUiPage {
             "Office hierarchy",
             "Offices form a tree with a dot-path, so a subtree is an indexed prefix query rather than a recursive walk. An office with open sessions or active staff cannot be deactivated.",
         ))
+        .widget(SduiWidget::DataTable(WidgetDataTable {
+            columns: vec![
+                column("code", "Code", true),
+                column("name", "Name", true),
+                column("hierarchy", "Hierarchy", true),
+                column("parent_id", "Parent", false),
+                column("active", "Active", true),
+            ],
+            data_endpoint: "/offices".into(),
+            sortable: true,
+            filterable: true,
+            page_size: 50,
+            empty_message: Some("No offices yet - the branch tree is built, not seeded.".into()),
+            row_link: None,
+            row_actions: vec![],
+        }))
         .build()
 }
 
@@ -121,6 +147,22 @@ fn tellers_page() -> AdminUiPage {
             "Tellers and limits",
             "A teller carries a per-transaction and per-shift cash limit. Limits are enforced before a posting, so authority is structural rather than discovered on a report afterwards.",
         ))
+        .widget(SduiWidget::DataTable(WidgetDataTable {
+            columns: vec![
+                column("name", "Teller", true),
+                column("office_id", "Office", false),
+                column("txn_limit", "Per-transaction limit", true),
+                column("shift_limit", "Per-shift limit", true),
+                column("status", "Status", true),
+            ],
+            data_endpoint: "/tellers".into(),
+            sortable: true,
+            filterable: true,
+            page_size: 50,
+            empty_message: Some("No tellers yet.".into()),
+            row_link: None,
+            row_actions: vec![],
+        }))
         .build()
 }
 

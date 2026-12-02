@@ -1,7 +1,6 @@
 # Bank8:Branch - README
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](../../LICENSE)
-[![Built with Rust](https://img.shields.io/badge/Built%20with-Rust-orange.svg)](https://www.rust-lang.org/)
 [![Docs](https://img.shields.io/badge/docs/read-3aa757.svg)](https://bank8.dev/docs/services/branch)
 [![Website](https://img.shields.io/badge/website-bank8.dev-1a73e8.svg)](https://bank8.dev)
 
@@ -13,7 +12,7 @@ movement posted through Bank8:Ledger.
 
 ## Summary
 
-Bank8:Branch is a Rust service owning the `branch` schema in the bank8
+Bank8:Branch is a service owning the `branch` schema in the bank8
 vertical database. It models the physical bank: which offices exist, who
 works in them, which tellers may handle cash and up to what limit, which
 shift is open, what was counted at close, and where the cash is now.

@@ -97,10 +97,7 @@ pub async fn seed_env(pool: &PgPool, env_id: Uuid) -> anyhow::Result<()> {
 }
 
 /// Handle one `sentin8:sys:service:updated` message.
-pub async fn seed_for_service_event(
-    pool: &PgPool,
-    msg: &sentin8::bus::contracts::Message,
-) {
+pub async fn seed_for_service_event(pool: &PgPool, msg: &sentin8::bus::contracts::Message) {
     if msg.event_type != "sentin8:sys:service:updated" {
         return;
     }

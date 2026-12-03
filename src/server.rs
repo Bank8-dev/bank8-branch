@@ -155,7 +155,10 @@ pub fn routes(router: axum::Router<AppState>, state: AppState) -> axum::Router<A
         .route("/v1/admin/staff", get(handlers::list_staff))
         .route("/v1/admin/cashiers", get(handlers::list_cashier_sessions))
         .route("/v1/admin/vaults", get(handlers::list_vaults))
-        .route("/v1/admin/vault-transfers", get(handlers::list_vault_transfers))
+        .route(
+            "/v1/admin/vault-transfers",
+            get(handlers::list_vault_transfers),
+        )
         .route("/v1/admin/denominations", get(handlers::list_denominations))
         .route(
             "/v1/admin/policy-sets",

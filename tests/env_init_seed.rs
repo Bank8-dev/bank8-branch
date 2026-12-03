@@ -45,7 +45,6 @@ async fn pool() -> Option<sqlx::PgPool> {
     )
 }
 
-
 /// Count rows the way a request does: inside a tenant-context transaction.
 ///
 /// Counting straight from the pool returns 0 no matter what was inserted -
@@ -82,7 +81,10 @@ async fn seed_creates_offices_and_denominations_idempotently() {
         .expect("first seed must succeed");
 
     let offices = count_in_env(&pool, env_id, "branch.offices").await;
-    assert!(offices >= 1, "the seed must create a root office, got {offices}");
+    assert!(
+        offices >= 1,
+        "the seed must create a root office, got {offices}"
+    );
 
     let denominations = count_in_env(&pool, env_id, "branch.denominations").await;
     assert!(
@@ -96,7 +98,10 @@ async fn seed_creates_offices_and_denominations_idempotently() {
         .expect("second seed must succeed");
     let offices_after = count_in_env(&pool, env_id, "branch.offices").await;
     let denominations_after = count_in_env(&pool, env_id, "branch.denominations").await;
-    assert_eq!(offices, offices_after, "re-seeding must not duplicate offices");
+    assert_eq!(
+        offices, offices_after,
+        "re-seeding must not duplicate offices"
+    );
     assert_eq!(
         denominations, denominations_after,
         "re-seeding must not duplicate denominations"
@@ -109,13 +114,12 @@ async fn seed_creates_offices_and_denominations_idempotently() {
         .execute(&mut *tx)
         .await
         .expect("set context for HQ check");
-    let code: String = sqlx::query_scalar(
-        "SELECT code FROM branch.offices WHERE env_id = $1 AND code = 'HQ'",
-    )
-    .bind(env_id)
-    .fetch_one(&mut *tx)
-    .await
-    .expect("the root office must be HQ");
+    let code: String =
+        sqlx::query_scalar("SELECT code FROM branch.offices WHERE env_id = $1 AND code = 'HQ'")
+            .bind(env_id)
+            .fetch_one(&mut *tx)
+            .await
+            .expect("the root office must be HQ");
     assert_eq!(code, "HQ");
 
     // Clean up this synthetic env so a shared database is not polluted. This
